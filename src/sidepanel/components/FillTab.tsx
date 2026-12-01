@@ -559,6 +559,7 @@ export const FillTab: React.FC<FillTabProps> = ({
       {/* Document Vault (Uploaded CVs, Pitch Decks, Transcripts) */}
       <DocumentVault
         activeKbId={activeKbId}
+        kbName={activeKb?.name}
         onStatus={(msg) => {
           setErrorMsg(null);
           setStatusMsg(msg);

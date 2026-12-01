@@ -9,6 +9,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
+import { deleteVaultDocumentsByKb } from '../../lib/doc-vault';
 import {
   createKnowledgeBase,
   deleteKnowledgeBase,
@@ -18,6 +19,7 @@ import {
   updateKnowledgeBase,
 } from '../../lib/kb-service';
 import { setActiveKbId } from '../../lib/storage-cache';
+import { DocumentVault } from './DocumentVault';
 import type { KnowledgeBase, KnowledgeSnippet, ProfileType } from '../../types/models';
 
 interface ProfilesTabProps {
@@ -98,6 +100,7 @@ export const ProfilesTab: React.FC<ProfilesTabProps> = ({
       return;
     }
     if (!confirm(`Delete "${selectedKb.name}"?`)) return;
+    await deleteVaultDocumentsByKb(selectedKb.id);
     await deleteKnowledgeBase(selectedKb.id);
     showNotice('Deleted Knowledge Base');
   };
@@ -434,6 +437,16 @@ export const ProfilesTab: React.FC<ProfilesTabProps> = ({
 
         {toast && <p className="text-xs text-emerald-400 text-center">{toast}</p>}
       </form>
+
+      {/* Profile-Tied Document Uploads */}
+      <DocumentVault
+        activeKbId={selectedKb.id}
+        kbName={selectedKb.name}
+        defaultOpen
+        hideAttach
+        onStatus={showNotice}
+        onError={showNotice}
+      />
     </div>
   );
 };

@@ -98,6 +98,13 @@ export async function deleteVaultDocument(id: string): Promise<void> {
   });
 }
 
+export async function deleteVaultDocumentsByKb(kbId: string): Promise<void> {
+  const docs = await listVaultDocuments(kbId);
+  for (const d of docs) {
+    await deleteVaultDocument(d.id);
+  }
+}
+
 export function arrayBufferToBase64(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
   let binary = '';
