@@ -11,6 +11,58 @@ function isElementVisible(el: Element): boolean {
   return rect.width > 0 && rect.height > 0;
 }
 
+function collectShadowAwareElements(root: Element | Document | ShadowRoot, selector: string): Element[] {
+  const results: Element[] = Array.from(root.querySelectorAll(selector));
+  const all = root.querySelectorAll('*');
+  for (const node of all) {
+    if (node instanceof HTMLElement && node.shadowRoot) {
+      results.push(...collectShadowAwareElements(node.shadowRoot, selector));
+    }
+  }
+  return results;
+}
+
+function findActiveModalOrJobContainer(): Element {
+  const modalSelectors = [
+    '[role="dialog"]',
+    '[aria-modal="true"]',
+    'dialog[open]',
+    '[class*="job-detail" i]',
+    '[class*="jobDetail" i]',
+    '[class*="job-description" i]',
+    '[class*="jobDescription" i]',
+    '[id*="job-description" i]',
+    '[class*="modal" i]',
+    '[class*="drawer" i]',
+    '[class*="Drawer" i]',
+  ].join(', ');
+
+  const candidates = collectShadowAwareElements(document, modalSelectors).filter((el) => {
+    if (!isElementVisible(el)) return false;
+    const textLen = (el.textContent || '').trim().length;
+    return textLen >= 120;
+  });
+
+  if (candidates.length > 0) {
+    // Prefer explicit dialogs/modals or the last/topmost substantial job-detail container
+    const dialogs = candidates.filter(
+      (el) =>
+        el.getAttribute('role') === 'dialog' ||
+        el.getAttribute('aria-modal') === 'true' ||
+        el.tagName.toLowerCase() === 'dialog'
+    );
+    if (dialogs.length > 0) {
+      return dialogs[dialogs.length - 1];
+    }
+    return candidates[0];
+  }
+
+  return (
+    document.querySelector('main, article, [role="main"]') ||
+    document.body
+  );
+}
+
 export function extractPageContext(): PageContext {
   const url = window.location.href;
   const title = document.title || '';
@@ -61,30 +113,45 @@ export function extractPageContext(): PageContext {
  * when the user explicitly clicks "Scan Job / Opportunity Page".
  */
 export function extractRichOpportunityContext(): PageContext {
-  const MAX_RICH_CHARS = 4000;
+  const MAX_RICH_CHARS = 4500;
   const base = extractPageContext();
+  const container = findActiveModalOrJobContainer();
 
-  const mainContainer =
-    document.querySelector('main, article, [role="main"], .job-description, #job-description') ||
-    document.body;
-
+  const seen = new Set<string>();
   const blocks: string[] = [];
   let budget = MAX_RICH_CHARS;
-  const textEls = mainContainer.querySelectorAll('h1, h2, h3, p, li');
+
+  const textEls = collectShadowAwareElements(
+    container,
+    'h1, h2, h3, h4, p, li, dt, dd, span, div'
+  );
 
   for (const el of textEls) {
     if (budget <= 0) break;
     if (!isElementVisible(el)) continue;
+
+    // For generic div/span, only take leaf-ish blocks so we don't duplicate parent containers
+    const tag = el.tagName.toLowerCase();
+    if ((tag === 'div' || tag === 'span') && el.querySelector('p, li, h1, h2, h3, div')) {
+      continue;
+    }
+
     const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
-    if (text.length < 15) continue;
-    if (blocks.includes(text)) continue;
+    if (text.length < 15 || seen.has(text)) continue;
+    seen.add(text);
+
     const slice = text.slice(0, budget);
     blocks.push(slice);
     budget -= slice.length + 1;
   }
 
+  const modalHeading =
+    container.querySelector('h1, h2, [role="heading"]')?.textContent?.replace(/\s+/g, ' ').trim() ||
+    '';
+
   return {
     ...base,
+    title: modalHeading || base.title,
     description: blocks.join('\n').slice(0, MAX_RICH_CHARS) || base.description,
   };
 }

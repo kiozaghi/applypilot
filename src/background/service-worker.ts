@@ -168,19 +168,36 @@ chrome.runtime.onMessage.addListener((rawMsg, _sender, sendResponse) => {
   if (msg.action === 'CAPTURE_OPPORTUNITY_CONTEXT') {
     (async () => {
       try {
-        await ensureContentScriptsInjected(msg.tabId);
-        const res = (await chrome.tabs.sendMessage(
-          msg.tabId,
-          { type: 'CAPTURE_RICH_CONTEXT' },
-          { frameId: 0 }
-        )) as { success: boolean; data?: PageContext; error?: string };
+        const frameIds = await ensureContentScriptsInjected(msg.tabId);
+        let bestContext: PageContext | null = null;
 
-        if (!res?.success || !res.data) {
-          throw new Error(res?.error || 'Could not read page description.');
+        for (const frameId of frameIds) {
+          try {
+            const res = (await chrome.tabs.sendMessage(
+              msg.tabId,
+              { type: 'CAPTURE_RICH_CONTEXT' },
+              { frameId }
+            )) as { success: boolean; data?: PageContext };
+
+            if (res?.success && res.data) {
+              if (
+                !bestContext ||
+                res.data.description.length > bestContext.description.length
+              ) {
+                bestContext = res.data;
+              }
+            }
+          } catch {
+            // Skip restricted frames
+          }
+        }
+
+        if (!bestContext) {
+          throw new Error('Could not read page description.');
         }
 
         const captured = {
-          ...res.data,
+          ...bestContext,
           capturedAt: Date.now(),
         };
         await setCapturedContext(captured);
