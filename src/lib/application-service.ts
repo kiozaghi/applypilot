@@ -9,7 +9,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { getCurrentUid } from './auth';
-import { getFirebaseServices } from './firebase';
+import { getFirebaseServices, stripUndefined } from './firebase';
 import {
   getCachedApplications,
   setCachedApplications,
@@ -112,7 +112,7 @@ export async function upsertApplicationFromFill(params: {
 
   const fb = getFirebaseServices();
   if (fb && !uid.startsWith('local_')) {
-    await setDoc(doc(fb.db, 'applications', record.id), record, { merge: true });
+    await setDoc(doc(fb.db, 'applications', record.id), stripUndefined(record), { merge: true });
   }
 
   return record;
@@ -146,7 +146,7 @@ export async function updateApplicationStatus(
   const fb = getFirebaseServices();
   const uid = await getCurrentUid();
   if (fb && !uid.startsWith('local_')) {
-    await setDoc(doc(fb.db, 'applications', appId), updated, { merge: true });
+    await setDoc(doc(fb.db, 'applications', appId), stripUndefined(updated), { merge: true });
   }
 
   return updated;
