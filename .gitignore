@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-firefox/
+.env
+.env.local
+*.zip
+*.xpi
+firebase-debug.log
+firestore-debug.log
+.firebase/
+.DS_Store

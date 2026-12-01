@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "ApplyPilot — AI Universal Form Filler & Opportunity OS",
+  "version": "2.0.0",
+  "description": "Auto-fills any web form using personal or team-shared Knowledge Bases and Gemini AI, tracks submissions in a CRM, and discovers opportunities.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "Open ApplyPilot",
+    "default_popup": "src/sidepanel/index.html"
+  },
+  "background": {
+    "scripts": ["background-firefox.js"]
+  },
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "identity",
+    "tabs"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "applypilot@soltig.dev",
+      "strict_min_version": "113.0"
+    },
+    "gecko_android": {
+      "strict_min_version": "120.0"
+    }
+  }
+}

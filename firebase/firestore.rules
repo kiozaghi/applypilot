@@ -1,0 +1,387 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: users
+// Document ID: {uid} (Firebase Auth UID)
+// Fields:
+//   - uid: string (optional, immutable, must match {uid})
+//   - email: string (optional, valid email, max 320 chars)
+//   - displayName: string (optional, max 120 chars)
+//   - photoURL: string (optional, max 2048 chars)
+//   - createdAt: timestamp | int | string (optional, immutable)
+//   - updatedAt: timestamp | int | string (optional)
+//
+// Subcollection: users/{uid}/secrets
+// Document ID: {docId}
+// Fields:
+//   - uid: string (optional, must match {uid})
+//   - Encrypted API keys / secret payloads (strings bounded <= 8192 chars)
+//   - createdAt: timestamp | int | string (optional, immutable)
+//   - updatedAt: timestamp | int | string (optional)
+//
+// Collection: userDirectory
+// Document ID: {emailLower} (lowercase email address)
+// Fields:
+//   - uid: string (required, immutable, must match request.auth.uid)
+//   - email: string (optional, lowercase must match {emailLower})
+//   - emailLower: string (optional, must match {emailLower})
+//   - displayName: string (optional, max 120 chars)
+//   - photoURL: string (optional, max 2048 chars)
+//   - createdAt: timestamp | int | string (optional, immutable)
+//   - updatedAt: timestamp | int | string (optional)
+//
+// Collection: knowledgeBases
+// Document ID: {kbId}
+// Fields:
+//   - ownerId: string (required, immutable, must match request.auth.uid on create)
+//   - memberIds: list<string> (required, 1..50 items, must always include ownerId)
+//   - name: string (optional, 1..200 chars)
+//   - title: string (optional, 1..200 chars)
+//   - description: string (optional, max 5000 chars)
+//   - createdAt: timestamp | int | string (optional, immutable)
+//   - updatedAt: timestamp | int | string (optional)
+//
+// Collection: applications
+// Document ID: {appId}
+// Fields:
+//   - ownerId: string (required, immutable, must match request.auth.uid)
+//   - kbId: string (optional, 1..128 chars)
+//   - opportunityId: string (optional, 1..128 chars)
+//   - company: string (optional, max 200 chars)
+//   - role: string (optional, max 300 chars)
+//   - roleTitle: string (optional, max 300 chars)
+//   - title: string (optional, max 300 chars)
+//   - url: string (optional, valid http/https URL, max 2048 chars)
+//   - status: string (optional, 1..64 chars)
+//   - notes: string (optional, max 50000 chars)
+//   - coverLetter: string (optional, max 50000 chars)
+//   - createdAt: timestamp | int | string (optional, immutable)
+//   - updatedAt: timestamp | int | string (optional)
+//
+// Collection: opportunities
+// Document ID: {oppId}
+// Fields:
+//   - ownerId: string (required, immutable, must match request.auth.uid)
+//   - kbId: string (optional, 1..128 chars)
+//   - queueStatus: string (optional, 1..64 chars)
+//   - fitScore: number (optional, 0..100)
+//   - company: string (optional, max 200 chars)
+//   - roleTitle: string (optional, max 300 chars)
+//   - title: string (optional, max 300 chars)
+//   - url: string (optional, valid http/https URL, max 2048 chars)
+//   - description: string (optional, max 50000 chars)
+//   - summary: string (optional, max 50000 chars)
+//   - createdAt: timestamp | int | string (optional, immutable)
+//   - updatedAt: timestamp | int | string (optional)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Alias for isSignedIn()
+    function isAuthenticated() {
+      return isSignedIn();
+    }
+
+    // Check if authenticated user owns the path-scoped resource
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Check if authenticated user is the ownerId on the existing document
+    function isDocOwner() {
+      return isSignedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Verify uid field on create if present
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid field is not modified on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Ensure ownerId field is not modified on update
+    function ownerIdNotModified() {
+      return request.resource.data.ownerId == resource.data.ownerId;
+    }
+
+    // Ensure createdAt is not modified on update if it existed
+    function createdAtNotModified() {
+      return !('createdAt' in resource.data) ||
+        request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate optional string (if present, must be string within bounds)
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() >= minLen &&
+         request.resource.data[field].size() <= maxLen);
+    }
+
+    // Validate URL format (must start with https:// or http://)
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() <= 2048 &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // Validate email format
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() >= 3 &&
+        email.size() <= 320 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate lowercase email format for directory document IDs
+    function isValidLowerEmail(emailLower) {
+      return emailLower is string &&
+        emailLower.size() >= 3 &&
+        emailLower.size() <= 320 &&
+        emailLower.matches("^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$");
+    }
+
+    // Validate timestamp, non-negative epoch ms, or bounded ISO date string
+    function isValidTimestampLike(val) {
+      return val is timestamp ||
+        (val is int && val >= 0) ||
+        (val is string && val.size() > 0 && val.size() <= 64);
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidUserDoc(data, uid) {
+      return data is map &&
+        data.keys().size() <= 30 &&
+        !('isAdmin' in data) &&
+        !('role' in data) &&
+        !('roles' in data) &&
+        (!('uid' in data) || (data.uid is string && data.uid == uid)) &&
+        (!('email' in data) || isValidEmail(data.email)) &&
+        isValidOptionalString('displayName', 0, 120) &&
+        isValidOptionalString('photoURL', 0, 2048) &&
+        (!('createdAt' in data) || isValidTimestampLike(data.createdAt)) &&
+        (!('updatedAt' in data) || isValidTimestampLike(data.updatedAt));
+    }
+
+    function isValidSecretDoc(data) {
+      return data is map &&
+        data.keys().size() <= 20 &&
+        (!('uid' in data) || (data.uid is string && data.uid == request.auth.uid)) &&
+        isValidOptionalString('provider', 1, 64) &&
+        isValidOptionalString('apiKey', 0, 8192) &&
+        isValidOptionalString('ciphertext', 0, 8192) &&
+        isValidOptionalString('iv', 0, 512) &&
+        isValidOptionalString('salt', 0, 512) &&
+        (!('createdAt' in data) || isValidTimestampLike(data.createdAt)) &&
+        (!('updatedAt' in data) || isValidTimestampLike(data.updatedAt));
+    }
+
+    function isValidDirectoryEntry(emailLower, data) {
+      return data is map &&
+        hasRequiredFields(['uid']) &&
+        hasOnlyAllowedFields([
+          'uid', 'email', 'emailLower', 'displayName', 'photoURL', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidLowerEmail(emailLower) &&
+        (!('email' in request.auth.token) ||
+         !(request.auth.token.email is string) ||
+         emailLower == request.auth.token.email.lower()) &&
+        data.uid is string &&
+        data.uid == request.auth.uid &&
+        data.uid.size() > 0 &&
+        data.uid.size() <= 128 &&
+        (!('email' in data) || (isValidEmail(data.email) && data.email.lower() == emailLower)) &&
+        (!('emailLower' in data) || (data.emailLower is string && data.emailLower == emailLower)) &&
+        isValidOptionalString('displayName', 0, 120) &&
+        isValidOptionalString('photoURL', 0, 2048) &&
+        (!('createdAt' in data) || isValidTimestampLike(data.createdAt)) &&
+        (!('updatedAt' in data) || isValidTimestampLike(data.updatedAt));
+    }
+
+    function isValidKnowledgeBase(data) {
+      return data is map &&
+        data.keys().size() <= 30 &&
+        hasRequiredFields(['ownerId', 'memberIds']) &&
+        data.ownerId is string &&
+        data.ownerId.size() > 0 &&
+        data.ownerId.size() <= 128 &&
+        data.memberIds is list &&
+        data.memberIds.size() >= 1 &&
+        data.memberIds.size() <= 50 &&
+        data.ownerId in data.memberIds &&
+        isValidOptionalString('name', 1, 200) &&
+        isValidOptionalString('title', 1, 200) &&
+        isValidOptionalString('description', 0, 5000) &&
+        (!('createdAt' in data) || isValidTimestampLike(data.createdAt)) &&
+        (!('updatedAt' in data) || isValidTimestampLike(data.updatedAt));
+    }
+
+    function isValidApplication(data) {
+      return data is map &&
+        data.keys().size() <= 40 &&
+        hasRequiredFields(['ownerId']) &&
+        data.ownerId is string &&
+        data.ownerId.size() > 0 &&
+        data.ownerId.size() <= 128 &&
+        isValidOptionalString('kbId', 1, 128) &&
+        isValidOptionalString('opportunityId', 1, 128) &&
+        isValidOptionalString('company', 0, 200) &&
+        isValidOptionalString('role', 0, 300) &&
+        isValidOptionalString('roleTitle', 0, 300) &&
+        isValidOptionalString('title', 0, 300) &&
+        (!('url' in data) || isValidUrl(data.url)) &&
+        isValidOptionalString('status', 1, 64) &&
+        isValidOptionalString('notes', 0, 50000) &&
+        isValidOptionalString('coverLetter', 0, 50000) &&
+        (!('createdAt' in data) || isValidTimestampLike(data.createdAt)) &&
+        (!('updatedAt' in data) || isValidTimestampLike(data.updatedAt));
+    }
+
+    function isValidOpportunity(data) {
+      return data is map &&
+        data.keys().size() <= 40 &&
+        hasRequiredFields(['ownerId']) &&
+        data.ownerId is string &&
+        data.ownerId.size() > 0 &&
+        data.ownerId.size() <= 128 &&
+        isValidOptionalString('kbId', 1, 128) &&
+        isValidOptionalString('queueStatus', 1, 64) &&
+        (!('fitScore' in data) || (data.fitScore is number && data.fitScore >= 0 && data.fitScore <= 100)) &&
+        isValidOptionalString('company', 0, 200) &&
+        isValidOptionalString('roleTitle', 0, 300) &&
+        isValidOptionalString('title', 0, 300) &&
+        (!('url' in data) || isValidUrl(data.url)) &&
+        isValidOptionalString('description', 0, 50000) &&
+        isValidOptionalString('summary', 0, 50000) &&
+        (!('createdAt' in data) || isValidTimestampLike(data.createdAt)) &&
+        (!('updatedAt' in data) || isValidTimestampLike(data.updatedAt));
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 1. User profiles (private to authenticated owner)
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) &&
+        uidUnchanged() &&
+        isValidUserDoc(request.resource.data, uid);
+      allow update: if isOwner(uid) &&
+        uidNotModified() &&
+        createdAtNotModified() &&
+        isValidUserDoc(request.resource.data, uid);
+      allow delete: if isOwner(uid);
+
+      // User secrets subcollection (private to authenticated owner)
+      match /secrets/{docId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+          uidUnchanged() &&
+          isValidSecretDoc(request.resource.data);
+        allow update: if isOwner(uid) &&
+          uidNotModified() &&
+          createdAtNotModified() &&
+          isValidSecretDoc(request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // 2. User directory (emailLower -> uid lookup for signed-in users)
+    match /userDirectory/{emailLower} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() &&
+        isValidDirectoryEntry(emailLower, request.resource.data);
+      allow update: if isSignedIn() &&
+        resource.data.uid == request.auth.uid &&
+        uidNotModified() &&
+        createdAtNotModified() &&
+        isValidDirectoryEntry(emailLower, request.resource.data);
+      allow delete: if isSignedIn() &&
+        resource.data.uid == request.auth.uid;
+    }
+
+    // 3. Knowledge bases (shared among memberIds; ownerId immutable; owner-only delete)
+    match /knowledgeBases/{kbId} {
+      allow read: if isSignedIn() &&
+        request.auth.uid in resource.data.memberIds;
+      allow create: if isSignedIn() &&
+        request.resource.data.ownerId == request.auth.uid &&
+        request.auth.uid in request.resource.data.memberIds &&
+        isValidKnowledgeBase(request.resource.data);
+      allow update: if isSignedIn() &&
+        resource.data.memberIds is list &&
+        request.auth.uid in resource.data.memberIds &&
+        ownerIdNotModified() &&
+        createdAtNotModified() &&
+        request.resource.data.ownerId in request.resource.data.memberIds &&
+        isValidKnowledgeBase(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+
+    // 4. Applications (private to owner)
+    match /applications/{appId} {
+      allow read: if isDocOwner();
+      allow create: if isSignedIn() &&
+        request.resource.data.ownerId == request.auth.uid &&
+        isValidApplication(request.resource.data);
+      allow update: if isDocOwner() &&
+        ownerIdNotModified() &&
+        createdAtNotModified() &&
+        isValidApplication(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+
+    // 5. Opportunities (private to owner)
+    match /opportunities/{oppId} {
+      allow read: if isDocOwner();
+      allow create: if isSignedIn() &&
+        request.resource.data.ownerId == request.auth.uid &&
+        isValidOpportunity(request.resource.data);
+      allow update: if isDocOwner() &&
+        ownerIdNotModified() &&
+        createdAtNotModified() &&
+        isValidOpportunity(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+
+    // 6. Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
