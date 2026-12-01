@@ -61,14 +61,17 @@ export async function saveVaultDocument(
   });
 }
 
-export async function listVaultDocuments(): Promise<VaultDocument[]> {
+export async function listVaultDocuments(kbId?: string): Promise<VaultDocument[]> {
   const db = await openVaultDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readonly');
     const req = tx.objectStore(STORE_NAME).getAll();
     req.onsuccess = () => {
       db.close();
-      const docs = (req.result as VaultDocument[]) || [];
+      let docs = (req.result as VaultDocument[]) || [];
+      if (kbId) {
+        docs = docs.filter((d) => d.kbId === kbId);
+      }
       docs.sort((a, b) => b.uploadedAt - a.uploadedAt);
       resolve(docs);
     };

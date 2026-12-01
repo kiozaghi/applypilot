@@ -46,7 +46,7 @@ export const DocumentVault: React.FC<DocumentVaultProps> = ({
 
   const loadDocs = async () => {
     try {
-      const all = await listVaultDocuments();
+      const all = await listVaultDocuments(activeKbId);
       setDocs(all);
     } catch (err) {
       console.warn('Vault load warning:', err);
@@ -55,7 +55,7 @@ export const DocumentVault: React.FC<DocumentVaultProps> = ({
 
   useEffect(() => {
     loadDocs();
-  }, []);
+  }, [activeKbId]);
 
   const handleFilesAdded = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
@@ -123,7 +123,7 @@ export const DocumentVault: React.FC<DocumentVaultProps> = ({
       >
         <span className="inline-flex items-center gap-1.5">
           <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
-          Document Vault ({docs.length})
+          Profile Document Vault ({docs.length})
         </span>
         {open ? (
           <ChevronUp className="w-4 h-4 text-slate-400" />
