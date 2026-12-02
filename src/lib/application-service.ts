@@ -53,8 +53,9 @@ export async function upsertApplicationFromFill(params: {
   pageTitle: string;
   filledAnswers: FilledAnswer[];
   opportunityId?: string;
+  ownerUid?: string;
 }): Promise<ApplicationRecord> {
-  const uid = await getCurrentUid();
+  const uid = params.ownerUid || (await getCurrentUid());
   const now = Date.now();
   const normalized = normalizeOriginPath(params.url);
   const apps = await getCachedApplications();
@@ -112,7 +113,11 @@ export async function upsertApplicationFromFill(params: {
 
   const fb = getFirebaseServices();
   if (fb && !uid.startsWith('local_')) {
-    await setDoc(doc(fb.db, 'applications', record.id), stripUndefined(record), { merge: true });
+    try {
+      await setDoc(doc(fb.db, 'applications', record.id), stripUndefined(record), { merge: true });
+    } catch (err) {
+      console.warn('Firestore upsertApplicationFromFill warning (saved locally):', err);
+    }
   }
 
   return record;
@@ -146,7 +151,11 @@ export async function updateApplicationStatus(
   const fb = getFirebaseServices();
   const uid = await getCurrentUid();
   if (fb && !uid.startsWith('local_')) {
-    await setDoc(doc(fb.db, 'applications', appId), stripUndefined(updated), { merge: true });
+    try {
+      await setDoc(doc(fb.db, 'applications', appId), stripUndefined(updated), { merge: true });
+    } catch (err) {
+      console.warn('Firestore updateApplicationStatus warning (saved locally):', err);
+    }
   }
 
   return updated;
@@ -168,9 +177,11 @@ export function subscribeApplications(
   uid: string | null,
   callback: (apps: ApplicationRecord[]) => void
 ): () => void {
+  // Always emit cached applications immediately so CRM is never blank while loading
+  getCachedApplications().then(callback).catch(console.error);
+
   const fb = getFirebaseServices();
   if (!fb || !uid || uid.startsWith('local_')) {
-    getCachedApplications().then(callback).catch(console.error);
     const listener = (changes: Record<string, chrome.storage.StorageChange>) => {
       if (changes.applypilot_cached_apps?.newValue) {
         callback(changes.applypilot_cached_apps.newValue as ApplicationRecord[]);

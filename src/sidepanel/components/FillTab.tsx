@@ -16,7 +16,10 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
-import { updateApplicationStatus } from '../../lib/application-service';
+import {
+  updateApplicationStatus,
+  upsertApplicationFromFill,
+} from '../../lib/application-service';
 import {
   buildWordDocHtml,
   createWordDocBlob,
@@ -48,6 +51,7 @@ interface FillTabProps {
   tabState: TabFillState | null;
   onTabStateChange: (state: TabFillState | null) => void;
   overwriteDefault: boolean;
+  ownerUid?: string;
 }
 
 export const FillTab: React.FC<FillTabProps> = ({
@@ -57,6 +61,7 @@ export const FillTab: React.FC<FillTabProps> = ({
   tabState,
   onTabStateChange,
   overwriteDefault,
+  ownerUid,
 }) => {
   const [overwrite, setOverwrite] = useState(overwriteDefault);
   const [loading, setLoading] = useState(false);
@@ -202,7 +207,21 @@ export const FillTab: React.FC<FillTabProps> = ({
         throw new Error(res?.error || 'Auto-fill failed.');
       }
 
-      onTabStateChange(res.data.tabState);
+      let nextState = res.data.tabState;
+      // Ensure CRM record is logged & synced using Side Panel's authenticated user
+      if (nextState.filledAnswers.length > 0 && activeKb) {
+        const logged = await upsertApplicationFromFill({
+          kbId: activeKb.id,
+          kbName: activeKb.name,
+          url: nextState.url,
+          pageTitle: capturedCtx?.title || nextState.url,
+          filledAnswers: nextState.filledAnswers,
+          ownerUid,
+        });
+        nextState = { ...nextState, applicationId: logged.id };
+      }
+
+      onTabStateChange(nextState);
       setAppStatus('draft');
       setStatusMsg(
         `Filled ${res.data.filledCount} field(s)${

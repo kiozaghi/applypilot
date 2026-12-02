@@ -190,6 +190,7 @@ export default function App() {
             tabState={tabState}
             onTabStateChange={setTabState}
             overwriteDefault={settings.overwritePrefilled}
+            ownerUid={user?.uid}
           />
         )}
         {activeTab === 'profiles' && (
