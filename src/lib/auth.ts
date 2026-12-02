@@ -25,8 +25,11 @@ export function isWebAuthFlowSupported(): boolean {
 
 export async function getCurrentUid(): Promise<string> {
   const fb = getFirebaseServices();
-  if (fb?.auth.currentUser) {
-    return fb.auth.currentUser.uid;
+  if (fb) {
+    await fb.auth.authStateReady();
+    if (fb.auth.currentUser) {
+      return fb.auth.currentUser.uid;
+    }
   }
   return getLocalUserId();
 }
