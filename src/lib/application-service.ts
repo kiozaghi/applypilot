@@ -189,9 +189,41 @@ export function subscribeApplications(
   return onSnapshot(
     q,
     async (snapshot) => {
-      const apps = snapshot.docs.map((d) => d.data() as ApplicationRecord);
-      await setCachedApplications(apps);
-      callback(apps);
+      const remoteApps = snapshot.docs.map((d) => d.data() as ApplicationRecord);
+      const remoteIds = new Set(remoteApps.map((a) => a.id));
+
+      // Recover any local-only or previously failed-to-sync applications into Firestore
+      const cachedApps = await getCachedApplications();
+      const unsyncedLocal = cachedApps.filter((a) => !remoteIds.has(a.id));
+
+      if (unsyncedLocal.length > 0) {
+        const migrated: ApplicationRecord[] = [];
+        for (const localApp of unsyncedLocal) {
+          const fixedApp: ApplicationRecord = {
+            ...localApp,
+            ownerId: uid,
+          };
+          migrated.push(fixedApp);
+          try {
+            await setDoc(
+              doc(fb.db, 'applications', fixedApp.id),
+              stripUndefined(fixedApp),
+              { merge: true }
+            );
+          } catch (syncErr) {
+            console.warn('Failed to sync local application to Firestore:', syncErr);
+          }
+        }
+        const merged = [...migrated, ...remoteApps].sort(
+          (a, b) => b.updatedAt - a.updatedAt
+        );
+        await setCachedApplications(merged);
+        callback(merged);
+        return;
+      }
+
+      await setCachedApplications(remoteApps);
+      callback(remoteApps);
     },
     (err) => {
       console.warn('Firestore applications fallback to local cache:', err);
