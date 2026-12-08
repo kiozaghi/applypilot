@@ -1,68 +1,136 @@
 # ApplyPilot — AI Universal Form Filler & Opportunity OS
 
-**ApplyPilot** is a local-first, cloud-synced Chrome & Firefox Extension (Manifest V3) powered by **Google Gemini AI** and **Firebase**. It auto-fills any web form (jobs, scholarships, grants, startup competitions), generates tailored `.doc` cover letters, manages profile-specific documents, tracks every submission in an Application CRM, and discovers new opportunities with Google Search grounding.
+<p align="center">
+  <a href="https://github.com/kiozaghi/applypilot/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/kiozaghi/applypilot?label=version&color=6366f1"></a>
+  <a href="#-download"><img alt="Chrome" src="https://img.shields.io/badge/Chrome-supported-4285F4?logo=googlechrome&logoColor=white"></a>
+  <a href="#-download"><img alt="Firefox" src="https://img.shields.io/badge/Firefox-supported-FF7139?logo=firefoxbrowser&logoColor=white"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/kiozaghi/applypilot?color=3fb950"></a>
+  <a href="https://github.com/kiozaghi/applypilot/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/kiozaghi/applypilot?style=social"></a>
+</p>
+
+**ApplyPilot** is a local-first, cloud-synced **Chrome & Firefox (Manifest V3) extension** powered by **Google Gemini** and **Firebase**. It auto-fills almost any web form — jobs, scholarships, grants, startup competitions — generates tailored cover letters, stores your documents, and tracks every application in a built-in CRM.
+
+> Your data stays on your machine. API keys, profiles, and documents are stored locally; cloud sync is optional.
 
 ---
 
-## Key Features
+## 📥 Download
 
-### 1. Context-Aware Form Filling
-- **Step 1 — Scan Job / Opportunity Page:** Captures job/grant/scholarship descriptions before you open the application form—including **pop-up modals, drawers, Shadow DOM, and iframes**—so AI answers are tailored to the exact role or grant requirements.
-- **Step 2 — Hybrid Fill Engine:**
-  - **Deterministic Local Matcher (~10ms):** Instantly fills standard contact fields (name, email, phone, LinkedIn, GitHub, website, location) without API latency.
-  - **Gemini AI (`responseSchema` Structured Output):** Tailors open-ended essays, selects exact dropdown/radio options (including custom ARIA widgets on Google Forms, Workday, Greenhouse, Lever, and Typeform), and respects `maxlength` limits.
-  - **Confidence Highlights & Undo:** Highlights high-confidence fields in emerald and review fields in amber, with one-click **Undo** and per-field **Tweak / Regenerate** (`Shorter`, `More formal`, `Add concrete metrics`, or custom prompt).
-- **Self-Healing Missing Info:** Prompts you in the Side Panel for any missing facts (e.g., GPA, tax ID) and saves them to your active profile (`learnedFacts`) for future forms.
+Grab the latest signed build for your browser — **no store listing required**:
 
-### 2. Profile-Tied Knowledge Bases & Document Vault
-- **Multiple Profiles:** Switch between **Personal** (jobs, scholarships) and **Organization** (startup grants, pitch competitions) Knowledge Bases, with multi-snippet documents, team sharing by email, and JSON export/import.
-- **Profile Document Vault (IndexedDB):** Upload and organize your CVs (`.pdf`/`.docx`), pitch decks, transcripts, and docs directly inside each profile.
-  - **1-Click Attach:** Automatically attaches the matching document into `<input type="file">` on the webpage.
-  - **Drag & Drop:** Drag any stored document card directly onto a webpage upload dropzone.
+| Browser | Download | Install |
+| --- | --- | --- |
+| **Chrome · Edge · Brave · Opera** | [⬇️ applypilot-chrome.zip](https://github.com/kiozaghi/applypilot/releases/latest/download/applypilot-chrome.zip) | Unzip → `chrome://extensions` → enable **Developer mode** → **Load unpacked** → select the folder |
+| **Firefox (Desktop / Android)** | [⬇️ applypilot-firefox.xpi](https://github.com/kiozaghi/applypilot/releases/latest/download/applypilot-firefox.xpi) | `about:addons` → ⚙️ → **Install Add-on From File…** → pick the `.xpi` |
 
-### 3. Cover Letter Generator (`.doc`)
-- Drafts a tailored cover letter grounded in your active Knowledge Base and captured job/grant description.
-- Edit in-place, **Regenerate for New Job**, **Save `.doc`**, **1-Click Attach to Page**, or **Drag & Drop** onto an upload box.
+<sub>All releases: [github.com/kiozaghi/applypilot/releases](https://github.com/kiozaghi/applypilot/releases) · Need a build for another browser? [Open an issue](https://github.com/kiozaghi/applypilot/issues).</sub>
 
-### 4. Application Report CRM & Full Dashboard
-- **Auto-Logging & Multi-Step Deduplication:** Consolidates multi-page forms on the same origin/path into one `ApplicationRecord`.
-- **Save & Ready for Next:** Marks your current application (`waiting`) in the CRM and resets the active tab state, captured job context, and cover letter draft for your next application.
-- **Full-Tab CRM Dashboard (`src/dashboard/index.html`):** KPI cards, status/profile filters, search, inline deadline & notes editing, Answer Inspector with **Promote to KB**, and **CSV Export**.
+### Chrome / Edge / Brave (unpacked)
+1. Download and unzip `applypilot-chrome.zip`.
+2. Open `chrome://extensions` (or `edge://extensions`, `brave://extensions`) and turn on **Developer mode**.
+3. Click **Load unpacked** and select the unzipped folder.
+4. Pin **ApplyPilot**, open the Side Panel, sign in, and add your **Gemini API key** under **Settings**.
 
-### 5. AI Opportunity Discovery & Apply Queue
-- Uses Gemini **Grounding with Google Search** (`google_search` tool) to find active, high-fit opportunities tailored to your profile, deduplicated against existing applications.
-- **Sequential Apply Queue:** Queue opportunities and step through them one-by-one with a persistent queue banner (`Mark Waiting & Next →`).
+### Firefox (signed build)
+1. Download `applypilot-firefox.xpi`.
+2. Open `about:addons` → gear icon → **Install Add-on From File…**.
+3. For permanent install on release Firefox / Firefox for Android, sign the package as an **unlisted "On your own"** add-on at [addons.mozilla.org/developers](https://addons.mozilla.org/developers).
+4. Sign in with **Email & Password** to sync with the desktop Chrome build.
 
 ---
 
-## Tech Stack
+## ✨ Features
 
-- **Frontend:** React 18, TypeScript, Tailwind CSS, Lucide Icons, Vite + `@crxjs/vite-plugin`
-- **AI:** Google Gemini REST API (`gemini-3.8-flash`, `gemini-4-hydrogen`, `gemini-3.5-flash-lite`)
-- **Backend / Sync:** Firebase Auth (Google OAuth via `launchWebAuthFlow` on desktop Chrome + Email/Password on Chrome & Firefox for Android) and Cloud Firestore (`firebase/firestore.rules` + `firebase/firestore.indexes.json`)
-- **Local Storage:** `chrome.storage.local` (offline cache, settings, API key) + IndexedDB (Document Vault)
+### Context-aware form filling
+- **Scan before you fill** — capture job/grant/scholarship descriptions first, including pop-up modals, drawers, Shadow DOM, and iframes, so answers match the exact role.
+- **Hybrid fill engine** — a deterministic local matcher fills standard fields in ~10 ms, while **Gemini** handles essays, dropdowns, radios, custom ARIA widgets (Google Forms, Workday, Greenhouse, Lever, Typeform) and `maxlength` limits.
+- **Confidence highlights + undo** — emerald for high-confidence fields, amber for review, with one-click **Undo** and per-field **Tweak / Regenerate**.
+- **Self-healing** — prompts for missing facts (GPA, tax ID, …) and saves them to your profile for next time.
+
+### Profile knowledge bases & document vault
+- **Multiple profiles** — Personal vs. Organization knowledge bases, multi-snippet documents, team sharing by email, and JSON import/export.
+- **Document Vault (IndexedDB)** — store CVs, decks, transcripts, and docs per profile.
+- **1-click attach / drag & drop** — drop a stored document straight onto an `<input type="file">` or upload zone.
+
+### Cover letter generator
+- Drafts a `.doc` cover letter grounded in your knowledge base and the captured job description.
+- Edit in place, **Regenerate for New Job**, **Save `.doc`**, **Attach to page**, or **Drag & Drop**.
+
+### Application CRM & dashboard
+- **Auto-logging with multi-step deduplication** — consolidates multi-page forms into a single application record.
+- **Save & Ready for Next** — marks the current application as `waiting` and resets the tab for the next one.
+- **Full-tab dashboard** — KPIs, status/profile filters, search, inline deadline/notes editing, **Answer Inspector** with *Promote to KB*, and **CSV export**.
+
+### Opportunity discovery & apply queue
+- **Gemini grounding with Google Search** finds active, high-fit opportunities tuned to your profile and deduplicated against existing applications.
+- **Sequential apply queue** with a persistent banner (`Mark Waiting & Next →`).
 
 ---
 
-## Build & Installation
+## 🧱 Tech Stack
 
-### Development & Build
+| Layer | Technology |
+| --- | --- |
+| UI | React 18, TypeScript, Tailwind CSS, Lucide, Vite + `@crxjs/vite-plugin` |
+| AI | Google Gemini REST API (structured output + Google Search grounding) |
+| Auth / Sync | Firebase Auth (Google OAuth via `launchWebAuthFlow`, Email/Password) and Cloud Firestore |
+| Local storage | `chrome.storage.local` (settings, API key, cache) + IndexedDB (Document Vault) |
+| Testing | Vitest |
+
+---
+
+## 🚀 Build from Source
+
+**Requirements:** Node.js 20+ and npm.
+
 ```bash
+git clone https://github.com/kiozaghi/applypilot.git
+cd applypilot
 npm install
-npm test              # Run Vitest unit tests
-npm run build         # Build Chrome MV3 extension -> dist/
-npm run build:firefox # Build Firefox MV3 extension -> dist-firefox/
+
+npm test               # Vitest unit tests
+npm run build          # Chrome MV3 build  -> dist/
+npm run build:firefox  # Firefox MV3 build -> dist-firefox/
 ```
 
-### Load in Chrome / Edge / Brave
-1. Open `chrome://extensions` and enable **Developer mode**.
-2. Click **Load unpacked** and select `dist/` (or unzip `applypilot-v2.0.0.zip`).
-3. Click the **ApplyPilot** icon to open the Side Panel, sign in, and add your Gemini API key in **Settings**.
+Then load `dist/` (Chrome) or `dist-firefox/` (Firefox) as described in [Download](#-download).
 
-### Load in Firefox (Desktop / Android)
-- Use `dist-firefox/` or `applypilot-firefox-v2.0.0.xpi` (for regular Firefox for Android, sign as an unlisted **"On your own"** add-on via [addons.mozilla.org/developers](https://addons.mozilla.org/developers)).
-- Sign in using **Email & Password** in the popup to sync your Knowledge Bases and CRM with desktop Chrome.
+### Configure Firebase & Gemini (self-hosting)
+1. Copy `.env.example` → `.env` and fill in your **Firebase Web App** config and **Google OAuth Client ID**.
+2. Deploy the security rules and indexes:
+   ```bash
+   firebase deploy --only firestore:rules,firestore:indexes
+   ```
+3. In the extension, open **Settings** and paste your **Gemini API key** (stored locally, never committed).
 
-### Firebase Setup (Self-Hosting)
-1. Copy `.env.example` to `.env` and fill in your Firebase Web App config and Google OAuth Client ID.
-2. Deploy `firebase/firestore.rules` and `firebase/firestore.indexes.json` to your Firebase project.
+---
+
+## 🔒 Privacy
+
+- **Local-first:** profiles, documents, and settings live in your browser.
+- **Your keys stay yours:** the Gemini API key is stored in `chrome.storage.local`, not on a server.
+- **No tracking or analytics** are bundled with the extension.
+- Cloud sync only happens if you sign in and configure your own Firebase project.
+
+---
+
+## 🤝 Contributing
+
+Issues and pull requests are welcome. Please run `npm test` and `npm run typecheck` before opening a PR. For security concerns, open a private report rather than a public issue.
+
+1. Fork the repo
+2. Create a branch: `git checkout -b feat/my-feature`
+3. Commit: `git commit -m "feat: my feature"`
+4. Push and open a Pull Request
+
+---
+
+## 📄 License
+
+Released under the **MIT License** — see [LICENSE](LICENSE) for details.
+
+Copyright © 2026 Solomon Tigabu.
+
+---
+
+<p align="center"><sub>Built with Gemini, Firebase, and a lot of applications.</sub></p>

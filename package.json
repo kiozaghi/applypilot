@@ -2,6 +2,16 @@
   "name": "applypilot",
   "version": "2.0.0",
   "private": true,
+  "description": "AI universal form filler & opportunity OS — Chrome & Firefox extension powered by Gemini and Firebase.",
+  "license": "MIT",
+  "homepage": "https://github.com/kiozaghi/applypilot#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kiozaghi/applypilot.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kiozaghi/applypilot/issues"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
