@@ -16,12 +16,12 @@
 
 ## 📥 Download
 
-Grab the latest signed build for your browser — **no store listing required**:
+Grab the latest build for your browser — **no store listing required**:
 
 | Browser | Download | Install |
 | --- | --- | --- |
 | **Chrome · Edge · Brave · Opera** | [⬇️ applypilot-chrome.zip](https://github.com/kiozaghi/applypilot/releases/latest/download/applypilot-chrome.zip) | Unzip → `chrome://extensions` → enable **Developer mode** → **Load unpacked** → select the folder |
-| **Firefox (Desktop / Android)** | [⬇️ applypilot-firefox.xpi](https://github.com/kiozaghi/applypilot/releases/latest/download/applypilot-firefox.xpi) | `about:addons` → ⚙️ → **Install Add-on From File…** → pick the `.xpi` |
+| **Firefox (Desktop / Android)** | [⬇️ applypilot-firefox.xpi](https://github.com/kiozaghi/applypilot/releases/latest/download/applypilot-firefox.xpi) | Sign it at AMO for permanent install, or load it temporarily via `about:debugging` |
 
 <sub>All releases: [github.com/kiozaghi/applypilot/releases](https://github.com/kiozaghi/applypilot/releases) · Need a build for another browser? [Open an issue](https://github.com/kiozaghi/applypilot/issues).</sub>
 
@@ -31,10 +31,10 @@ Grab the latest signed build for your browser — **no store listing required**:
 3. Click **Load unpacked** and select the unzipped folder.
 4. Pin **ApplyPilot**, open the Side Panel, sign in, and add your **Gemini API key** under **Settings**.
 
-### Firefox (signed build)
+### Firefox (Desktop / Android)
 1. Download `applypilot-firefox.xpi`.
-2. Open `about:addons` → gear icon → **Install Add-on From File…**.
-3. For permanent install on release Firefox / Firefox for Android, sign the package as an **unlisted "On your own"** add-on at [addons.mozilla.org/developers](https://addons.mozilla.org/developers).
+2. **Temporary (testing):** open `about:debugging` → **This Firefox** → **Load Temporary Add-on…** → select the `.xpi` (removed when Firefox restarts).
+3. **Permanent install:** sign the package as an **unlisted "On your own"** add-on at [addons.mozilla.org/developers](https://addons.mozilla.org/developers), then install the signed `.xpi` from `about:addons` → ⚙️ → **Install Add-on From File…**. This is required on release Firefox and Firefox for Android.
 4. Sign in with **Email & Password** to sync with the desktop Chrome build.
 
 ---
